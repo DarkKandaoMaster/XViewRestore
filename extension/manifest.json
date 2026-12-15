@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "XViewRestore",
-  "version": "1.2.0",
+  "version": "1.0.0",
   "description": "在 X 时间线中恢复浏览量。悬停查看完整数字，点击打开帖子分析。",
   "content_scripts": [
     {
