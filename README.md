@@ -6,7 +6,7 @@
 
 ## 安装
 
-1. 下载 [XViewRestore-1.0.0.zip](https://github.com/DarkKandaoMaster/XViewRestore/releases/download/XViewRestore_v1.0.0/XViewRestore-1.0.0.zip)，解压到固定目录。
+1. 下载 [XViewRestore-1.0.1.zip](https://github.com/DarkKandaoMaster/XViewRestore/releases/download/XViewRestore_v1.0.1/XViewRestore-1.0.1.zip)，解压到固定目录。
 2. 在 Edge 打开 `edge://extensions/`，在 Chrome 打开 `chrome://extensions/`。
 3. 开启开发人员模式，点击「加载解压缩的扩展」，选择包含 `manifest.json` 的目录。
 4. 刷新 X 页面。
