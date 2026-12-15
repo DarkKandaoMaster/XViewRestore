@@ -4,15 +4,22 @@
   const postSelector = 'article[data-testid="tweet"]';
   const svgNS = 'http://www.w3.org/2000/svg';
 
-  function countFor(post, id) {
+  function readViews(post, id) {
     const key = Object.keys(post).find(name => name.startsWith('__reactFiber$'));
+    let waiting = false;
     for (let fiber = post[key]; fiber; fiber = fiber.return) {
-      const tweet = fiber.memoizedProps?.tweet;
-      const original = tweet?.retweeted_status ?? tweet;
-      if (original?.id_str !== id) continue;
-      const count = original.views?.count;
-      if (/^\d+$/.test(count) && Number.isSafeInteger(Number(count))) return Number(count);
+      for (const branch of [fiber, fiber.alternate]) {
+        const tweet = branch?.memoizedProps?.tweet;
+        const original = tweet?.retweeted_status ?? tweet;
+        if (original?.id_str !== id) continue;
+        const views = original.views;
+        if (views?.state === 'Disabled') return;
+        const count = views?.count;
+        if (/^\d+$/.test(count) && Number.isSafeInteger(Number(count))) return Number(count);
+        if (views?.state === 'Enabled') waiting = true;
+      }
     }
+    return waiting ? null : undefined;
   }
 
   function createBadge(id) {
@@ -45,23 +52,40 @@
     }
     const native = Array.from(post.querySelectorAll('a[href*="/analytics"]'))
       .some(a => !a.closest('[data-xvr]') && a.pathname.endsWith('/status/' + id + '/analytics'));
-    const count = native ? undefined : countFor(post, id);
+    const count = native ? undefined : readViews(post, id);
     if (count === undefined) return badge?.remove();
     if (badge?.dataset.xvr !== id) {
       badge?.remove();
       badge = createBadge(id);
     }
     const link = badge.firstElementChild;
-    const label = count.toLocaleString('zh-CN') + ' 次浏览';
+    const label = count === null ? '浏览量暂未公布' : count.toLocaleString('zh-CN') + ' 次浏览';
     if (link.title !== label) {
       link.title = label;
       link.setAttribute('aria-label', label + '，查看帖子分析');
-      link.lastElementChild.textContent = count < 10000 ? String(count) : compact.format(count);
+      link.lastElementChild.textContent = count === null ? '' : compact.format(count);
+      link.lastElementChild.hidden = count === null;
     }
     badge.style.color = getComputedStyle(time).color;
     let cell = like;
     while (cell.parentElement !== row) cell = cell.parentElement;
     if (cell.nextElementSibling !== badge) cell.after(badge);
+    return count === null;
+  }
+
+  const waiting = new Set();
+  let retry;
+  function retryWaiting() {
+    retry = undefined;
+    if (document.hidden) return;
+    for (const post of waiting) {
+      if (!post.isConnected || !render(post)) waiting.delete(post);
+    }
+    scheduleRetry();
+  }
+
+  function scheduleRetry() {
+    if (!retry && waiting.size && !document.hidden) retry = setTimeout(retryWaiting, 5000);
   }
 
   let pending = false;
@@ -70,12 +94,17 @@
     pending = true;
     requestAnimationFrame(() => {
       pending = false;
-      document.querySelectorAll(postSelector).forEach(render);
+      waiting.clear();
+      for (const post of document.querySelectorAll(postSelector)) {
+        if (render(post)) waiting.add(post);
+      }
+      scheduleRetry();
     });
   }
   new MutationObserver(schedule).observe(document, {
     subtree: true, childList: true, attributes: true, attributeFilter: ['href', 'data-testid']
   });
   window.addEventListener('popstate', schedule);
+  document.addEventListener('visibilitychange', schedule);
   schedule();
 })();
