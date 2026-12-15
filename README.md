@@ -10,11 +10,3 @@
 2. 在 Edge 打开 `edge://extensions/`，在 Chrome 打开 `chrome://extensions/`。
 3. 开启开发人员模式，点击「加载解压缩的扩展」，选择包含 `manifest.json` 的目录。
 4. 刷新 X 页面。
-
-## 文件校验
-
-[SHA256SUMS](SHA256SUMS)
-
-```text
-aba721d24239b6a02adb3af6272577d9b6b25ed9cc97ac04277675e184d2ce3a  XViewRestore-1.0.0.zip
-```
