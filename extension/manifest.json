@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "X 帖子浏览量",
+  "version": "1.1.0",
+  "description": "在 X 时间线的点赞按钮旁显示帖子浏览量，悬停可查看完整数字。",
+  "content_scripts": [{
+    "matches": ["https://x.com/*"],
+    "js": ["views.js"],
+    "world": "MAIN",
+    "run_at": "document_idle"
+  }]
+}
