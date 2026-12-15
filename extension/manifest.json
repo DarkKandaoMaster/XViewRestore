@@ -1,12 +1,27 @@
 {
   "manifest_version": 3,
-  "name": "X 帖子浏览量",
-  "version": "1.1.0",
-  "description": "在 X 时间线的点赞按钮旁显示帖子浏览量，悬停可查看完整数字。",
-  "content_scripts": [{
-    "matches": ["https://x.com/*"],
-    "js": ["views.js"],
-    "world": "MAIN",
-    "run_at": "document_idle"
-  }]
+  "name": "XViewRestore",
+  "version": "1.2.0",
+  "description": "在 X 时间线中恢复浏览量。悬停查看完整数字，点击打开帖子分析。",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "views.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle",
+      "css": [
+        "views.css"
+      ]
+    }
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
 }

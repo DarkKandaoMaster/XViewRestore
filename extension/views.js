@@ -1,63 +1,81 @@
-(function showViews(){
-  const format = new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1});
-  function countFor(post,id){
-    const key = Object.keys(post).find(k=>k.startsWith('__reactFiber$'));
-    for(let f=post[key];f;f=f.return){
-      const t=f.memoizedProps?.tweet;
-      if(t?.id_str!==id) continue;
-      const n=t.views?.count;
-      if(n!=null && /^\d+$/.test(n)) return Number(n);
+(() => {
+  'use strict';
+  const compact = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 });
+  const postSelector = 'article[data-testid="tweet"]';
+  const svgNS = 'http://www.w3.org/2000/svg';
+
+  function countFor(post, id) {
+    const key = Object.keys(post).find(name => name.startsWith('__reactFiber$'));
+    for (let fiber = post[key]; fiber; fiber = fiber.return) {
+      const tweet = fiber.memoizedProps?.tweet;
+      const original = tweet?.retweeted_status ?? tweet;
+      if (original?.id_str !== id) continue;
+      const count = original.views?.count;
+      if (/^\d+$/.test(count) && Number.isSafeInteger(Number(count))) return Number(count);
     }
   }
-  function drawViews(badge,number){
-    const ns='http://www.w3.org/2000/svg';
-    const svg=document.createElementNS(ns,'svg');
-    svg.setAttribute('viewBox','0 0 24 24');
-    svg.setAttribute('aria-hidden','true');
-    svg.style.cssText='width:1.25em;height:1.25em;flex:none';
-    const path=document.createElementNS(ns,'path');
-    path.setAttribute('d','M4.5 11V22M9.5 2V22M14.5 14V22M19.5 8V22');
-    path.setAttribute('stroke','currentColor');
-    path.setAttribute('stroke-width','2');
+
+  function createBadge(id) {
+    const badge = document.createElement('div');
+    badge.dataset.xvr = id;
+    const link = document.createElement('a');
+    link.href = '/i/status/' + id + '/analytics';
+    link.addEventListener('click', event => event.stopPropagation());
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', 'M4.5 11V22M9.5 2V22M14.5 14V22M19.5 8V22');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2');
     svg.append(path);
-    const value=document.createElement('span');
-    value.style.cssText='font-size:0.866667em;line-height:16px;margin-inline-start:4px';
-    value.textContent=number;
-    badge.setAttribute('aria-label',badge.title);
-    badge.replaceChildren(svg,value);
+    link.append(svg, document.createElement('span'));
+    badge.append(link);
+    return badge;
   }
-  function render(post){
-    const link=post.querySelector('time')?.closest('a');
-    const id=link?.pathname.match(/\/status\/(\d+)$/)?.[1];
-    const like=post.querySelector('[data-testid="like"],[data-testid="unlike"]');
-    const row=like?.closest('[role="group"]');
-    let badge=post.querySelector('[data-x-view-count]');
-    const n=id && row && !row.querySelector('a[href$="/analytics"]') ? countFor(post,id) : undefined;
-    if(n===undefined || location.pathname.endsWith('/status/'+id)) return badge?.remove();
-    let cell=like;
-    while(cell.parentElement!==row) cell=cell.parentElement;
-    if(!badge){
-      badge=document.createElement('span');
-      badge.dataset.xViewCount='';
-      badge.style.cssText='display:flex;align-items:center;flex:1 1 0%;min-width:max-content;margin-right:8px;white-space:nowrap;font:inherit';
+
+  function render(post) {
+    const time = post.querySelector('a time')?.closest('a');
+    const id = time?.pathname.match(/\/status\/(\d+)\/?$/)?.[1];
+    const like = post.querySelector('[data-testid="like"],[data-testid="unlike"]');
+    const row = like?.closest('[role="group"]');
+    let badge = post.querySelector('[data-xvr]');
+    if (!id || !row || location.pathname.replace(/\/$/, '').endsWith('/status/' + id)) {
+      return badge?.remove();
     }
-    const label=n.toLocaleString('zh-CN')+' 次浏览';
-    if(badge.title!==label || !badge.querySelector('svg')){
-      badge.title=label;
-      drawViews(badge,n<10000?String(n):format.format(n));
+    const native = Array.from(post.querySelectorAll('a[href*="/analytics"]'))
+      .some(a => !a.closest('[data-xvr]') && a.pathname.endsWith('/status/' + id + '/analytics'));
+    const count = native ? undefined : countFor(post, id);
+    if (count === undefined) return badge?.remove();
+    if (badge?.dataset.xvr !== id) {
+      badge?.remove();
+      badge = createBadge(id);
     }
-    badge.style.color=getComputedStyle(link).color;
-    if(cell.nextElementSibling!==badge) cell.after(badge);
+    const link = badge.firstElementChild;
+    const label = count.toLocaleString('zh-CN') + ' 次浏览';
+    if (link.title !== label) {
+      link.title = label;
+      link.setAttribute('aria-label', label + '，查看帖子分析');
+      link.lastElementChild.textContent = count < 10000 ? String(count) : compact.format(count);
+    }
+    badge.style.color = getComputedStyle(time).color;
+    let cell = like;
+    while (cell.parentElement !== row) cell = cell.parentElement;
+    if (cell.nextElementSibling !== badge) cell.after(badge);
   }
-  let pending=false;
-  function schedule(){
-    if(pending) return;
-    pending=true;
-    requestAnimationFrame(()=>{
-      pending=false;
-      document.querySelectorAll('article[data-testid="tweet"]').forEach(render);
+
+  let pending = false;
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      document.querySelectorAll(postSelector).forEach(render);
     });
   }
-  new MutationObserver(schedule).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['href','data-testid']});
+  new MutationObserver(schedule).observe(document, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ['href', 'data-testid']
+  });
+  window.addEventListener('popstate', schedule);
   schedule();
 })();
